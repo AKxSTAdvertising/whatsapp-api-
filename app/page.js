@@ -436,7 +436,7 @@ function Campaign({ templates, onSent }) {
             {current && current.variables > 0
               ? `Format: number, variable1${current.variables > 1 ? ', variable2' : ''} … (comma-separated)`
               : 'One number per line.'}{' '}
-            <b>{rows.length}</b> number mile.
+            <b>{rows.length}</b> numbers found.
           </div>
         </div>
 

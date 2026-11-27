@@ -108,7 +108,7 @@ function Overview({ status, reload }) {
     <>
       {!status.configured?.whatsapp && (
         <div className="note bad" style={{ marginBottom: 16 }}>
-          WhatsApp API connect nahi hai. Vercel &gt; Settings &gt; Environment Variables me <code>WA_TOKEN</code> aur{' '}
+          WhatsApp API is not connected. Go to Vercel &gt; Settings &gt; Environment Variables and add <code>WA_TOKEN</code> aur{' '}
           <code>WA_PHONE_NUMBER_ID</code> and redeploy.
         </div>
       )}
@@ -598,7 +598,7 @@ function Inbox() {
                     type="text"
                     value={reply}
                     onChange={(e) => setReply(e.target.value)}
-                    placeholder={thread.windowOpen ? 'Type a reply…' : 'Window Closed hai — ab sirf template jaayega'}
+                    placeholder={thread.windowOpen ? 'Type a reply…' : 'Messaging window closed — only templates can be sent'}
                     disabled={!thread.windowOpen}
                   />
                   <button className="btn" disabled={busy || !thread.windowOpen}>Send</button>
@@ -758,13 +758,13 @@ function Settings({ status }) {
 
       <div className="card">
         <h3>Webhook setup</h3>
-        <div className="sub">Incoming messages isi se aate hain. Meta app &gt; WhatsApp &gt; Configuration me ye daalo.</div>
+        <div className="sub">Incoming messages are received through this webhook. Enter it in Meta App &gt; WhatsApp &gt; Configuration.</div>
         <div className="note good">
           <div style={{ marginBottom: 8 }}><b>Callback URL</b><br /><code>{origin}/api/webhook</code></div>
           <div><b>Verify token</b><br /><code>{status?.webhook?.verifyToken}</code></div>
         </div>
         <div className="note" style={{ marginTop: 10 }}>
-          Verify karne ke baad <b>Manage</b> dabake <code>messages</code> field ko subscribe karna mat bhoolna, warna reply yahan nahi aayenge.
+          After verification, click <b>Manage</b> and subscribe to the <code>messages</code> field so replies appear here.
         </div>
       </div>
 

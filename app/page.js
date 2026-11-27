@@ -23,7 +23,7 @@ async function api(path, opts = {}) {
     throw err;
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Kuch galat ho gaya');
+  if (!res.ok) throw new Error(data.error || 'Something went wrong');
   return data;
 }
 
@@ -38,10 +38,10 @@ function fmtTime(ts) {
 function timeLeft(iso) {
   if (!iso) return '';
   const ms = new Date(iso).getTime() - Date.now();
-  if (ms <= 0) return 'band';
+  if (ms <= 0) return 'Closed';
   const h = Math.floor(ms / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
-  return h > 0 ? `${h}h ${m}m baaki` : `${m}m baaki`;
+  return h > 0 ? `${h}h ${m}m remaining` : `${m}m remaining`;
 }
 
 /* ------------------------------ LOGIN ------------------------------ */
@@ -62,7 +62,7 @@ function Login({ onDone }) {
         body: JSON.stringify({ password: pw }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Login fail');
+      if (!res.ok) throw new Error(data.error || 'Login failed');
       onDone();
     } catch (e2) {
       setErr(e2.message);
@@ -84,11 +84,11 @@ function Login({ onDone }) {
         <div className="field">
           <label className="f">Dashboard password</label>
           <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus placeholder="••••••••" />
-          <div className="hint">Ye wahi password hai jo aapne Vercel me DASHBOARD_PASSWORD me daala tha.</div>
+          <div className="hint">Enter the password configured as DASHBOARD_PASSWORD in Vercel.</div>
         </div>
         {err && <div className="note bad" style={{ marginBottom: 12 }}>{err}</div>}
         <button className="btn" disabled={busy} style={{ width: '100%' }}>
-          {busy ? 'Check kar raha hoon…' : 'Login'}
+          {busy ? 'Checking…' : 'Login'}
         </button>
       </form>
     </div>
@@ -98,7 +98,7 @@ function Login({ onDone }) {
 /* ----------------------------- OVERVIEW ---------------------------- */
 
 function Overview({ status, reload }) {
-  if (!status) return <div className="card"><div className="empty">Load ho raha hai…</div></div>;
+  if (!status) return <div className="card"><div className="empty">Loading…</div></div>;
 
   const u = status.usage || {};
   const pct = Math.min(100, Math.round(((u.unique24h || 0) / (u.limit || 250)) * 100));
@@ -109,53 +109,53 @@ function Overview({ status, reload }) {
       {!status.configured?.whatsapp && (
         <div className="note bad" style={{ marginBottom: 16 }}>
           WhatsApp API connect nahi hai. Vercel &gt; Settings &gt; Environment Variables me <code>WA_TOKEN</code> aur{' '}
-          <code>WA_PHONE_NUMBER_ID</code> daal ke redeploy karo.
+          <code>WA_PHONE_NUMBER_ID</code> and redeploy.
         </div>
       )}
       {!status.configured?.database && (
         <div className="note" style={{ marginBottom: 16 }}>
-          Supabase connect nahi hai. Message bhejna chalega, par history, inbox aur contacts save nahi honge.
+          Supabase is not connected. Sending may work, but message history, inbox, and contacts will not be saved.
         </div>
       )}
       {status.error && <div className="note bad" style={{ marginBottom: 16 }}>Meta: {status.error}</div>}
 
       <div className="grid g4">
         <div className="card stat">
-          <div className="label">Aaj ke 24 ghante me bheje</div>
+          <div className="label">Unique recipients in the last 24 hours</div>
           <div className="big">
             {u.unique24h || 0} <span style={{ fontSize: 15, color: 'var(--muted)', fontWeight: 500 }}>/ {u.limit || 250}</span>
           </div>
           <div className={barCls}><i style={{ width: pct + '%' }} /></div>
           <div className="note" style={{ background: 'none', border: 'none', padding: '8px 0 0', color: 'var(--muted)', fontSize: 12 }}>
-            Alag-alag log jinhe aapne pehle message kiya
+            Unique people you have messaged
           </div>
         </div>
         <div className="card stat">
-          <div className="label">Total bheje (24h)</div>
+          <div className="label">Total sent (24h)</div>
           <div className="big">{u.sent24h || 0}</div>
           <div className="note" style={{ background: 'none', border: 'none', padding: '8px 0 0', color: 'var(--muted)', fontSize: 12 }}>
             Template + chat reply
           </div>
         </div>
         <div className="card stat">
-          <div className="label">Reply aaye (24h)</div>
+          <div className="label">Replies received (24h)</div>
           <div className="big">{u.received24h || 0}</div>
           <div className="note" style={{ background: 'none', border: 'none', padding: '8px 0 0', color: 'var(--muted)', fontSize: 12 }}>
-            Ye limit me count nahi hote
+            These do not count toward this limit
           </div>
         </div>
         <div className="card stat">
-          <div className="label">Fail hue (24h)</div>
+          <div className="label">Failed (24h)</div>
           <div className="big" style={{ color: (u.failed24h || 0) > 0 ? 'var(--danger)' : undefined }}>{u.failed24h || 0}</div>
           <div className="note" style={{ background: 'none', border: 'none', padding: '8px 0 0', color: 'var(--muted)', fontSize: 12 }}>
-            Log tab me wajah dekho
+            Check the log for details
           </div>
         </div>
       </div>
 
       <div className="card" style={{ marginTop: 16 }}>
-        <h3>Aapka WhatsApp number</h3>
-        <div className="sub">Meta se live jaankari</div>
+        <h3>Your WhatsApp number</h3>
+        <div className="sub">Live information from Meta</div>
         {status.phone ? (
           <table>
             <tbody>
@@ -164,7 +164,7 @@ function Overview({ status, reload }) {
                 <td className="mono">{status.phone.display_phone_number || '—'}</td>
               </tr>
               <tr>
-                <td style={{ color: 'var(--muted)' }}>Business ka naam</td>
+                <td style={{ color: 'var(--muted)' }}>Business name</td>
                 <td>{status.phone.verified_name || '—'}</td>
               </tr>
               <tr>
@@ -182,7 +182,7 @@ function Overview({ status, reload }) {
             </tbody>
           </table>
         ) : (
-          <div className="empty">Number ki jaankari nahi mili. Settings tab check karo.</div>
+          <div className="empty">Number information unavailable. Check Settings.</div>
         )}
         <div style={{ marginTop: 14 }}>
           <button className="btn ghost sm" onClick={reload}>Refresh</button>
@@ -219,7 +219,7 @@ function Send({ templates, onSent }) {
           ? { to, mode: 'template', template: tpl, language: current?.language || 'en_US', vars }
           : { to, mode: 'text', text };
       const r = await api('/api/send', { method: 'POST', body: JSON.stringify(body) });
-      setMsg({ ok: true, text: `Message bhej diya ${r.to} ko` });
+      setMsg({ ok: true, text: `Message sent to ${r.to} ko` });
       if (mode === 'text') setText('');
       onSent && onSent();
     } catch (e2) {
@@ -235,8 +235,8 @@ function Send({ templates, onSent }) {
 
   return (
     <form className="card" onSubmit={submit}>
-      <h3>Ek message bhejo</h3>
-      <div className="sub">Naye customer ko hamesha template bhejna padta hai. Normal text sirf tab jaata hai jab unhone pichhle 24 ghante me reply kiya ho.</div>
+      <h3>Send a message</h3>
+      <div className="sub">New customers must receive a template message. Normal text can only be sent if they replied within the last 24 hours.</div>
 
       <div className="field">
         <div className="seg">
@@ -248,7 +248,7 @@ function Send({ templates, onSent }) {
       <div className="field">
         <label className="f">Number</label>
         <input type="text" value={to} onChange={(e) => setTo(e.target.value)} placeholder="9876543210 ya 919876543210" />
-        <div className="hint">10 digit daalo to country code apne aap lag jaayega.</div>
+        <div className="hint">Enter 10 digits and the country code will be added automatically.</div>
       </div>
 
       {mode === 'template' ? (
@@ -256,14 +256,14 @@ function Send({ templates, onSent }) {
           <div className="field">
             <label className="f">Template</label>
             <select value={tpl} onChange={(e) => setTpl(e.target.value)}>
-              <option value="">— template chuno —</option>
+              <option value="">— Select a template —</option>
               {templates.map((t) => (
                 <option key={t.name} value={t.name} disabled={t.status !== 'APPROVED'}>
                   {t.name} ({t.language}) {t.status !== 'APPROVED' ? '— ' + t.status : ''}
                 </option>
               ))}
             </select>
-            {!templates.length && <div className="hint">Koi template nahi mila. Templates tab dekho.</div>}
+            {!templates.length && <div className="hint">No templates found. Check the Templates tab.</div>}
           </div>
 
           {vars.map((v, i) => (
@@ -292,12 +292,12 @@ function Send({ templates, onSent }) {
       ) : (
         <div className="field">
           <label className="f">Message</label>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Jo bhejna hai wo likho…" />
+          <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Type your message…" />
         </div>
       )}
 
       {msg && <div className={'note ' + (msg.ok ? 'good' : 'bad')} style={{ marginBottom: 14 }}>{msg.text}</div>}
-      <button className="btn" disabled={busy}>{busy ? 'Bhej raha hoon…' : 'Send'}</button>
+      <button className="btn" disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
     </form>
   );
 }
@@ -368,7 +368,7 @@ function Campaign({ templates, onSent }) {
           }),
         });
         sent++;
-        out.push({ number: row.number, ok: true, msg: 'Bhej diya' });
+        out.push({ number: row.number, ok: true, msg: 'Sent' });
       } catch (e) {
         failed++;
         out.push({ number: row.number, ok: false, msg: e.message });
@@ -400,17 +400,17 @@ function Campaign({ templates, onSent }) {
     <>
       <div className="card">
         <h3>Bulk campaign</h3>
-        <div className="sub">Ek saath bahut logon ko approved template bhejo. Har number alag line me.</div>
+        <div className="sub">Send an approved template to multiple recipients. Enter one number per line.</div>
 
         <div className="row">
           <div className="field">
-            <label className="f">Campaign ka naam</label>
+            <label className="f">Campaign name</label>
             <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Diwali offer" />
           </div>
           <div className="field">
             <label className="f">Template</label>
             <select value={tpl} onChange={(e) => setTpl(e.target.value)}>
-              <option value="">— chuno —</option>
+              <option value="">— Select —</option>
               {templates.map((t) => (
                 <option key={t.name} value={t.name} disabled={t.status !== 'APPROVED'}>
                   {t.name} ({t.language}){t.variables ? ` — ${t.variables} variable` : ''}
@@ -434,33 +434,33 @@ function Campaign({ templates, onSent }) {
           />
           <div className="hint">
             {current && current.variables > 0
-              ? `Format: number, variable1${current.variables > 1 ? ', variable2' : ''} … (comma se alag karo)`
-              : 'Ek line me ek number.'}{' '}
+              ? `Format: number, variable1${current.variables > 1 ? ', variable2' : ''} … (comma-separated)`
+              : 'One number per line.'}{' '}
             <b>{rows.length}</b> number mile.
           </div>
         </div>
 
         <div className="field" style={{ maxWidth: 240 }}>
-          <label className="f">Do message ke beech gap (ms)</label>
+          <label className="f">Delay between messages (ms)</label>
           <input type="number" value={gap} min={100} step={100} onChange={(e) => setGap(e.target.value)} />
-          <div className="hint">400 theek hai. Bahut tez bhejne se Meta rok sakta hai.</div>
+          <div className="hint">400 ms is fine. Sending too quickly may trigger Meta limits.</div>
         </div>
 
         {rows.length > 250 && (
           <div className="note" style={{ marginBottom: 14 }}>
-            {rows.length} numbers hain, par unverified account ki limit 250 per din hai. Baaki fail ho sakte hain.
+            {rows.length} numbers found, but the daily limit for an unverified account is 250. The rest may fail.
           </div>
         )}
 
         <div className="row" style={{ gap: 10 }}>
           <div style={{ flex: '0 0 auto' }}>
             <button className="btn" onClick={start} disabled={running || !tpl || !rows.length}>
-              {running ? `Bhej raha hoon… ${done}/${rows.length}` : `Send to ${rows.length}`}
+              {running ? `Sending… ${done}/${rows.length}` : `Send to ${rows.length}`}
             </button>
           </div>
           {running && (
             <div style={{ flex: '0 0 auto' }}>
-              <button className="btn ghost" onClick={() => (cancel.current = true)}>Rok do</button>
+              <button className="btn ghost" onClick={() => (cancel.current = true)}>Stop</button>
             </div>
           )}
         </div>
@@ -476,7 +476,7 @@ function Campaign({ templates, onSent }) {
         <div className="card">
           <h3>Result</h3>
           <div className="sub">
-            <span className="pill ok">{okCount} bheje</span>{' '}
+            <span className="pill ok">{okCount} sent</span>{' '}
             {failCount > 0 && <span className="pill no">{failCount} fail</span>}
           </div>
           <div className="scroll">
@@ -496,7 +496,7 @@ function Campaign({ templates, onSent }) {
             </table>
           </div>
           <div style={{ marginTop: 12 }}>
-            <button className="btn ghost sm" onClick={copyResults}>Result copy karo (CSV)</button>
+            <button className="btn ghost sm" onClick={copyResults}>Copy results (CSV)</button>
           </div>
         </div>
       )}
@@ -561,10 +561,10 @@ function Inbox() {
       {err && <div className="note bad" style={{ marginBottom: 14 }}>{err}</div>}
       {!convs.length ? (
         <div className="card">
-          <h3>Inbox khali hai</h3>
-          <div className="sub">Jab koi customer aapko message karega, wo yahan dikhega.</div>
+          <h3>Inbox is empty</h3>
+          <div className="sub">Customer messages will appear here.</div>
           <div className="note">
-            Incoming message dikhne ke liye webhook set karna zaroori hai. Settings tab me URL aur token diya hai.
+            A webhook must be configured to receive incoming messages. The URL and token are available in Settings.
           </div>
         </div>
       ) : (
@@ -575,14 +575,14 @@ function Inbox() {
                 <b>{c.wa_id}</b>
                 <span>{c.last?.body || ''}</span>
                 <span style={{ marginTop: 3 }}>
-                  {c.windowOpen ? <span className="pill ok">chat khuli · {timeLeft(c.windowEnds)}</span> : <span className="pill mute">band</span>}
+                  {c.windowOpen ? <span className="pill ok">Chat open · {timeLeft(c.windowEnds)}</span> : <span className="pill mute">Closed</span>}
                 </span>
               </div>
             ))}
           </div>
           <div className="thread">
             {!active ? (
-              <div className="empty" style={{ margin: 'auto' }}>Baayein se ek chat chuno</div>
+              <div className="empty" style={{ margin: 'auto' }}>Select a conversation from the left</div>
             ) : (
               <>
                 <div className="msgs">
@@ -598,7 +598,7 @@ function Inbox() {
                     type="text"
                     value={reply}
                     onChange={(e) => setReply(e.target.value)}
-                    placeholder={thread.windowOpen ? 'Reply likho…' : 'Window band hai — ab sirf template jaayega'}
+                    placeholder={thread.windowOpen ? 'Type a reply…' : 'Window Closed hai — ab sirf template jaayega'}
                     disabled={!thread.windowOpen}
                   />
                   <button className="btn" disabled={busy || !thread.windowOpen}>Send</button>
@@ -643,7 +643,7 @@ function Contacts() {
       });
     try {
       const d = await api('/api/contacts', { method: 'POST', body: JSON.stringify({ rows }) });
-      setMsg(`${d.added} contact save ho gaye`);
+      setMsg(`${d.added} contacts saved`);
       setRaw('');
       load();
     } catch (e) {
@@ -655,8 +655,8 @@ function Contacts() {
     <>
       {err && <div className="note bad" style={{ marginBottom: 14 }}>{err}</div>}
       <div className="card">
-        <h3>Contacts import karo</h3>
-        <div className="sub">Ek line me: number, naam</div>
+        <h3>Import contacts</h3>
+        <div className="sub">One per line: number, name</div>
         <div className="field">
           <textarea value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={'9876543210, Rahul Sharma\n9123456780, Priya'} />
         </div>
@@ -670,7 +670,7 @@ function Contacts() {
           {list.length ? (
             <table>
               <thead>
-                <tr><th>Number</th><th>Naam</th><th>Aakhri reply</th><th>Aakhri bheja</th></tr>
+                <tr><th>Number</th><th>Name</th><th>Last reply</th><th>Last sent</th></tr>
               </thead>
               <tbody>
                 {list.map((c) => (
@@ -684,7 +684,7 @@ function Contacts() {
               </tbody>
             </table>
           ) : (
-            <div className="empty">Abhi koi contact nahi hai.</div>
+            <div className="empty">No contacts yet.</div>
           )}
         </div>
       </div>
@@ -698,13 +698,13 @@ function Templates({ templates, error, reload }) {
   return (
     <div className="card">
       <h3>Message templates</h3>
-      <div className="sub">Ye Meta se live aate hain. Naya template WhatsApp Manager me banta hai aur approval ke baad yahan dikhta hai.</div>
+      <div className="sub">These are fetched live from Meta. Create templates in WhatsApp Manager; they appear here after approval.</div>
       {error && <div className="note bad" style={{ marginBottom: 14 }}>{error}</div>}
       {templates.length ? (
         <div className="scroll">
           <table>
             <thead>
-              <tr><th>Naam</th><th>Status</th><th>Category</th><th>Lang</th><th>Variables</th><th>Body</th></tr>
+              <tr><th>Name</th><th>Status</th><th>Category</th><th>Lang</th><th>Variables</th><th>Body</th></tr>
             </thead>
             <tbody>
               {templates.map((t) => (
@@ -721,7 +721,7 @@ function Templates({ templates, error, reload }) {
           </table>
         </div>
       ) : (
-        !error && <div className="empty">Koi template nahi mila.</div>
+        !error && <div className="empty">No templates found.</div>
       )}
       <div style={{ marginTop: 14 }}>
         <button className="btn ghost sm" onClick={reload}>Refresh</button>
@@ -747,7 +747,7 @@ function Settings({ status }) {
     <>
       <div className="card">
         <h3>Connection</h3>
-        <div className="sub">Ye values Vercel ke Environment Variables se aati hain.</div>
+        <div className="sub">These values come from Vercel Environment Variables.</div>
         <table>
           <tbody>
             <tr><td style={{ width: 220, color: 'var(--muted)' }}>WhatsApp API</td><td>{ok(status?.configured?.whatsapp)}</td></tr>
@@ -770,7 +770,7 @@ function Settings({ status }) {
 
       <div className="card">
         <h3>Session</h3>
-        <div className="sub">Is browser se logout kar do.</div>
+        <div className="sub">Log out of this browser.</div>
         <button className="btn ghost" onClick={logout}>Logout</button>
       </div>
     </>
@@ -809,7 +809,7 @@ export default function Page() {
   useEffect(() => { loadStatus(); }, [loadStatus]);
   useEffect(() => { if (authed) loadTemplates(); }, [authed, loadTemplates]);
 
-  if (authed === null) return <div className="login"><div className="empty">Load ho raha hai…</div></div>;
+  if (authed === null) return <div className="login"><div className="empty">Loading…</div></div>;
   if (authed === false) return <Login onDone={() => { setAuthed(true); loadStatus(); }} />;
 
   const active = TABS.find((t) => t.id === tab);
@@ -836,13 +836,13 @@ export default function Page() {
           <div>
             <h1 style={{ fontSize: 21 }}>{active?.label}</h1>
             <p>
-              {tab === 'overview' && 'Aaj kitne message gaye aur limit kitni bachi hai.'}
-              {tab === 'send' && 'Kisi ek number pe message bhejo.'}
-              {tab === 'campaign' && 'Ek saath bahut logon ko template bhejo.'}
-              {tab === 'inbox' && 'Customers ke reply yahan aate hain.'}
-              {tab === 'contacts' && 'Aapke saare numbers ek jagah.'}
-              {tab === 'templates' && 'Meta se approved templates.'}
-              {tab === 'settings' && 'Connection aur webhook ki jaankari.'}
+              {tab === 'overview' && 'Messages sent today and remaining limit.'}
+              {tab === 'send' && 'Send a message to one number.'}
+              {tab === 'campaign' && 'Send a template to multiple recipients.'}
+              {tab === 'inbox' && 'Customer replies appear here.'}
+              {tab === 'contacts' && 'All your contacts in one place.'}
+              {tab === 'templates' && 'Templates approved by Meta.'}
+              {tab === 'settings' && 'Connection and webhook information.'}
             </p>
           </div>
         </div>

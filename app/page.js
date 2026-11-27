@@ -589,7 +589,8 @@ function Inbox() {
                   {thread.messages.map((m) => (
                     <div key={m.id} className={'bub ' + (m.direction === 'out' ? 'out' : 'in')}>
                       {m.body}
-                      <time>{fmtTime(m.created_at)}{m.status === 'failed' ? ' · fail' : ''}</time>
+                      <time>{fmtTime(m.created_at)}{m.status === 'failed' ? ' · fail' : m.status ? ' · ' + m.status : ''}</time>
+                      {m.status === 'failed' && m.error && <div style={{fontSize:12, marginTop:6, color:'var(--danger)'}}>Delivery error: {m.error}</div>}
                     </div>
                   ))}
                 </div>

@@ -108,7 +108,7 @@ function Overview({ status, reload }) {
     <>
       {!status.configured?.whatsapp && (
         <div className="note bad" style={{ marginBottom: 16 }}>
-          WhatsApp API is not connected. Go to Vercel &gt; Settings &gt; Environment Variables and add <code>WA_TOKEN</code> aur{' '}
+          WhatsApp API is not connected. Go to Vercel &gt; Settings &gt; Environment Variables and add <code>WA_TOKEN</code> and{' '}
           <code>WA_PHONE_NUMBER_ID</code> and redeploy.
         </div>
       )}
@@ -219,7 +219,7 @@ function Send({ templates, onSent }) {
           ? { to, mode: 'template', template: tpl, language: current?.language || 'en_US', vars }
           : { to, mode: 'text', text };
       const r = await api('/api/send', { method: 'POST', body: JSON.stringify(body) });
-      setMsg({ ok: true, text: `Message sent to ${r.to} ko` });
+      setMsg({ ok: true, text: `Message sent to ${r.to}` });
       if (mode === 'text') setText('');
       onSent && onSent();
     } catch (e2) {
@@ -247,7 +247,7 @@ function Send({ templates, onSent }) {
 
       <div className="field">
         <label className="f">Number</label>
-        <input type="text" value={to} onChange={(e) => setTo(e.target.value)} placeholder="9876543210 ya 919876543210" />
+        <input type="text" value={to} onChange={(e) => setTo(e.target.value)} placeholder="9876543210 or 919876543210" />
         <div className="hint">Enter 10 digits and the country code will be added automatically.</div>
       </div>
 

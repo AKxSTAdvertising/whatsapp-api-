@@ -18,7 +18,7 @@ export async function GET() {
     error: null,
   };
 
-  if (waConfigured()) {
+  if (waConfigured(account)) {
     const r = await wa(
       `${account.phoneNumberId}?fields=display_phone_number,verified_name,quality_rating,code_verification_status,platform_type`
 , {}, account);

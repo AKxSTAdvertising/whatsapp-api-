@@ -14,7 +14,8 @@ export async function POST(req){
   for(const entry of payload.entry||[])for(const change of entry.changes||[]){
    const value=change.value||{},phoneId=value.metadata?.phone_number_id;
    if(!phoneId)continue;
-   const {data:account}=await c.from('whatsapp_accounts').select('workspace_id').eq('phone_number_id',phoneId).eq('status','active').maybeSingle();
+   let {data:account}=await c.from('whatsapp_accounts').select('workspace_id').eq('phone_number_id',phoneId).eq('status','active').maybeSingle();
+   if(!account && phoneId===process.env.WA_PHONE_NUMBER_ID){const {data:legacy}=await c.from('workspaces').select('id').eq('slug','avnor-legacy').maybeSingle();if(legacy)account={workspace_id:legacy.id}}
    if(!account)continue;const workspaceId=account.workspace_id;
    for(const msg of value.messages||[]){const from=msg.from;if(!from)continue;const profile=(value.contacts||[]).find(x=>x.wa_id===from);let body='';
     if(msg.type==='text')body=msg.text?.body||'';else if(msg.type==='button')body=msg.button?.text||'';else if(msg.type==='interactive')body=msg.interactive?.button_reply?.title||msg.interactive?.list_reply?.title||'';else if(msg.type==='image')body=msg.image?.caption||'[Image]';else if(msg.type==='video')body=msg.video?.caption||'[Video]';else if(msg.type==='document')body=msg.document?.filename||msg.document?.caption||'[Document]';else if(msg.type==='audio')body='[Audio]';else if(msg.type==='sticker')body='[Sticker]';else if(msg.type==='location')body='[Location]';else body='['+(msg.type||'Unknown')+']';

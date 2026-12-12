@@ -41,8 +41,8 @@ export async function POST(req) {
 }
 
 export async function GET() {
-  const stop = guard();
-  if (stop) return stop;
+  const ctx = await getAuthContext();
+  if (!ctx) return Response.json({ error: 'Login zaroori hai' }, { status: 401 });
   const c = db();
   if (!c) return Response.json({ campaigns: [] });
   const { data } = await c.from('campaigns').select('*').eq('workspace_id', ctx.workspaceId)

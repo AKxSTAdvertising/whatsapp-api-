@@ -23,8 +23,8 @@ export async function GET() {
 }
 
 export async function POST(req) {
-  const stop = guard();
-  if (stop) return stop;
+  const ctx = await getAuthContext();
+  if (!ctx) return Response.json({ error: 'Login zaroori hai' }, { status: 401 });
 
   const c = db();
   if (!c) return Response.json({ error: 'Supabase set nahi hai' }, { status: 400 });

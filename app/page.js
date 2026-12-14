@@ -90,6 +90,7 @@ function Login({ onDone }) {
         <button className="btn" disabled={busy} style={{ width: '100%' }}>
           {busy ? 'Checking…' : 'Login'}
         </button>
+        <div style={{ textAlign: 'center', marginTop: 14, fontSize: 13 }}><a href="/client/login" style={{ color: 'var(--muted)' }}>Client login</a> · <a href="/admin" style={{ color: 'var(--muted)' }}>Super Admin</a></div>
       </form>
     </div>
   );

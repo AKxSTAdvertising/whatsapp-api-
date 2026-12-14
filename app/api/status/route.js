@@ -1,25 +1,27 @@
 import { wa, waConfigured } from '@/lib/wa';
 import { db, dbConfigured } from '@/lib/supabase';
-import { guard } from '@/lib/auth';
+import { getAuthContext } from '@/lib/auth';
+import { accountConfig, accountReady } from '@/lib/tenant';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const stop = guard();
-  if (stop) return stop;
+  const ctx = await getAuthContext();
+  if (!ctx) return Response.json({ error: 'Login zaroori hai' }, { status: 401 });
+  const account = accountConfig(ctx);
 
   const out = {
-    configured: { whatsapp: waConfigured(), database: dbConfigured() },
+    configured: { whatsapp: accountReady(ctx), database: dbConfigured() },
     phone: null,
     usage: { unique24h: 0, limit: 250, sent24h: 0, received24h: 0, failed24h: 0 },
-    webhook: { verifyToken: process.env.WA_VERIFY_TOKEN || '(set nahi hai)' },
+    webhook: { verifyToken: account.verifyToken || '(set nahi hai)' },
     error: null,
   };
 
-  if (waConfigured()) {
+  if (waConfigured(account)) {
     const r = await wa(
-      `${process.env.WA_PHONE_NUMBER_ID}?fields=display_phone_number,verified_name,quality_rating,code_verification_status,platform_type`
-    );
+      `${account.phoneNumberId}?fields=display_phone_number,verified_name,quality_rating,code_verification_status,platform_type`
+, {}, account);
     if (r.ok) out.phone = r.data;
     else out.error = r.data?.error?.message || 'Meta se jawab nahi mila';
   }
@@ -30,6 +32,7 @@ export async function GET() {
     const { data } = await c
       .from('messages')
       .select('wa_id,direction,kind,status')
+      .eq('workspace_id', ctx.workspaceId)
       .gte('created_at', since)
       .limit(5000);
     const rows = data || [];

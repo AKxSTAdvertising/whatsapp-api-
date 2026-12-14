@@ -1,11 +1,11 @@
 import { db } from '@/lib/supabase';
-import { guard } from '@/lib/auth';
+import { getAuthContext } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
-  const stop = guard();
-  if (stop) return stop;
+  const ctx = await getAuthContext();
+  if (!ctx) return Response.json({ error: 'Login zaroori hai' }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
   const c = db();
@@ -15,6 +15,7 @@ export async function POST(req) {
     const { data, error } = await c
       .from('campaigns')
       .insert({
+        workspace_id: ctx.workspaceId,
         name: body.name || 'Campaign',
         template_name: body.template,
         language: body.language,
@@ -31,6 +32,7 @@ export async function POST(req) {
     await c
       .from('campaigns')
       .update({ sent: body.sent || 0, failed: body.failed || 0, status: 'done' })
+      .eq('workspace_id', ctx.workspaceId)
       .eq('id', body.id);
     return Response.json({ ok: true });
   }
@@ -39,10 +41,11 @@ export async function POST(req) {
 }
 
 export async function GET() {
-  const stop = guard();
-  if (stop) return stop;
+  const ctx = await getAuthContext();
+  if (!ctx) return Response.json({ error: 'Login zaroori hai' }, { status: 401 });
   const c = db();
   if (!c) return Response.json({ campaigns: [] });
-  const { data } = await c.from('campaigns').select('*').order('created_at', { ascending: false }).limit(50);
+  const { data } = await c.from('campaigns').select('*').eq('workspace_id', ctx.workspaceId)
+    .order('created_at', { ascending: false }).limit(50);
   return Response.json({ campaigns: data || [] });
 }

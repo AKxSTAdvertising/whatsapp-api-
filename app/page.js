@@ -616,40 +616,98 @@ function Inbox() {
 /* ----------------------------- CONTACTS ---------------------------- */
 
 function parseCsv(text) {
+  text = String(text || '').replace(/^\uFEFF/, '');
+  if (!text.trim()) return [];
+
+  // Match the first project's CSV reader: comma, semicolon and tab delimiters,
+  // quoted cells, escaped quotes, and line breaks inside quoted cells.
+  const firstLine = text.split(/\r\n|\n|\r/, 1)[0] || '';
+  const delimiterCounts = { ',': 0, ';': 0, '\t': 0 };
+  let inQuotes = false;
+  for (let i = 0; i < firstLine.length; i++) {
+    const ch = firstLine[i];
+    if (ch === '"' && inQuotes && firstLine[i + 1] === '"') i++;
+    else if (ch === '"') inQuotes = !inQuotes;
+    else if (!inQuotes && Object.prototype.hasOwnProperty.call(delimiterCounts, ch)) delimiterCounts[ch]++;
+  }
+  const delimiter = Object.keys(delimiterCounts).sort((a, b) => delimiterCounts[b] - delimiterCounts[a])[0];
+
   const rows = [];
   let row = [], cell = '', quoted = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i], next = text[i + 1];
     if (ch === '"' && quoted && next === '"') { cell += '"'; i++; }
     else if (ch === '"') quoted = !quoted;
-    else if (ch === ',' && !quoted) { row.push(cell.trim()); cell = ''; }
+    else if (ch === delimiter && !quoted) { row.push(cell.trim()); cell = ''; }
     else if ((ch === '\n' || ch === '\r') && !quoted) {
       if (ch === '\r' && next === '\n') i++;
       row.push(cell.trim()); cell = '';
-      if (row.some(Boolean)) rows.push(row);
+      if (row.some((value) => value.trim())) rows.push(row);
       row = [];
     } else cell += ch;
   }
+  if (quoted) throw new Error('CSV mein quotation mark close nahi hua. File check karke dobara upload karo.');
   row.push(cell.trim());
-  if (row.some(Boolean)) rows.push(row);
+  if (row.some((value) => value.trim())) rows.push(row);
   if (rows.length < 2) return [];
-  const headers = rows.shift().map((h) => h.replace(/^\uFEFF/, '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'));
-  const aliases = { business_name: ['business_name','business','company','name'], phone: ['phone','phone_number','mobile','number','wa_id'], niche: ['niche','category'], founder: ['founder','contact_person'], email: ['email'], address: ['address'], website: ['website','url'], rating: ['rating'], reviews: ['reviews','review_count'], website_status: ['website_status'], digital_score: ['digital_score'], lead_priority: ['lead_priority','priority'] };
-  const index = {};
-  for (const [key, names] of Object.entries(aliases)) index[key] = headers.findIndex((h) => names.includes(h));
+
+  const headers = rows.shift().map((h) => String(h || '').replace(/^\uFEFF/, '').trim().toLowerCase().replace(/[^a-z0-9]/g, ''));
+  const aliases = {
+    business_name: ['businessname','business','companyname','companybusinessname','businesscompanyname','company','organization','organisation','firmname','brandname','brand','name'],
+    phone: ['phone','phonenumber','mobile','mobilenumber','contactnumber','contact','whatsappnumber','whatsapp','telephone','tel','number','waid'],
+    niche: ['niche','industry','category','businesscategory','type','categories'],
+    founder: ['founder','owner','contactperson','personname','decisionmaker'],
+    email: ['email','emailaddress','mail'],
+    address: ['address','location','fulladdress','businessaddress'],
+    website: ['website','websiteurl','url','domain','web'],
+    rating: ['rating','googlerating','reviewrating'],
+    reviews: ['reviews','reviewcount','numberofreviews'],
+    website_status: ['websitestatus','websiteavailability','haswebsite'],
+    digital_score: ['digitalscore','score'],
+    lead_priority: ['leadpriority','priority'],
+  };
+  const indexes = {};
+  for ( (const [key, names] of Object.entries(aliases)) indexes[key] = headers.findIndex((h) => names.includes(h));
+
+  // Handle descriptive header variants such as "Business Name (Required)".
+  if (indexes.business_name < 0) {
+    indexes.business_name = headers.findIndex((h) => /^(business|company|organization|organisation|firm|brand)(name)?/.test(h) && !/(owner|founder|contact|person)/.test(h));
+  }
+  if (indexes.phone < 0) indexes.phone = headers.findIndex((h) => /^(phone|mobile|whatsapp|contactnumber|telephone|tel)/.test(h));
+
   return rows.map((cells) => {
-    const get = (key) => index[key] >= 0 ? (cells[index[key]] || '').trim() : '';
-    return { number: get('phone'), name: get('business_name'), business_name: get('business_name'), niche: get('niche'), founder: get('founder'), email: get('email'), address: get('address'), website: get('website'), rating: get('rating'), reviews: get('reviews'), website_status: get('website_status'), digital_score: get('digital_score'), lead_priority: get('lead_priority') };
+    const get = (key) => indexes[key] >= 0 ? String(cells[indexes[key]] ?? '').trim() : '';
+    const business = get('business_name');
+    return {
+      number: get('phone'),
+      name: business || get('founder'),
+      business_name: business,
+      niche: get('niche'),
+      founder: get('founder'),
+      email: get('email'),
+      address: get('address'),
+      website: get('website'),
+      rating: get('rating'),
+      reviews: get('reviews'),
+      website_status: get('website_status'),
+      digital_score: get('digital_score'),
+      lead_priority: get('lead_priority'),
+    };
   }).filter((r) => r.number);
 }
 
 function downloadContactsTemplate() {
   const headers = ['Business Name','Niche','Founder','Phone','Email','Address','Website','Rating','Reviews','Website Status','Digital Score','Lead Priority'];
-  const csv = headers.join(',') + '\n';
+  const csv = '\uFEFF' + headers.map((value) => '"' + value.replace(/"/g, '""') + '"').join(',') + '\r\n';
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = 'whatsapp-contacts-template.csv'; a.click();
-  URL.revokeObjectURL(url);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'whatsapp-contacts-template.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function Contacts() {

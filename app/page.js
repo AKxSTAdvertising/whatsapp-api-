@@ -633,7 +633,7 @@ function parseCsv(text) {
   row.push(cell.trim());
   if (row.some(Boolean)) rows.push(row);
   if (rows.length < 2) return [];
-  const headers = rows.shift().map((h) => h.replace(/^\\uFEFF/, '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+  const headers = rows.shift().map((h) => h.replace(/^\uFEFF/, '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'));
   const aliases = { business_name: ['business_name','business','company','name'], phone: ['phone','phone_number','mobile','number','wa_id'], niche: ['niche','category'], founder: ['founder','contact_person'], email: ['email'], address: ['address'], website: ['website','url'], rating: ['rating'], reviews: ['reviews','review_count'], website_status: ['website_status'], digital_score: ['digital_score'], lead_priority: ['lead_priority','priority'] };
   const index = {};
   for (const [key, names] of Object.entries(aliases)) index[key] = headers.findIndex((h) => names.includes(h));
@@ -645,7 +645,7 @@ function parseCsv(text) {
 
 function downloadContactsTemplate() {
   const headers = ['Business Name','Niche','Founder','Phone','Email','Address','Website','Rating','Reviews','Website Status','Digital Score','Lead Priority'];
-  const csv = headers.join(',') + '\\n';
+  const csv = headers.join(',') + '\n';
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = 'whatsapp-contacts-template.csv'; a.click();

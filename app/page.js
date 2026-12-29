@@ -667,7 +667,9 @@ function parseCsv(text) {
     lead_priority: ['leadpriority','priority'],
   };
   const indexes = {};
-  for ( (const [key, names] of Object.entries(aliases)) indexes[key] = headers.findIndex((h) => names.includes(h));
+  for (const [key, names] of Object.entries(aliases)) {
+      indexes[key] = headers.findIndex((h) => names.includes(h));
+    }
 
   // Handle descriptive header variants such as "Business Name (Required)".
   if (indexes.business_name < 0) {

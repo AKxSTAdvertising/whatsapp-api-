@@ -66,3 +66,16 @@ alter table contacts            enable row level security;
 alter table messages            enable row level security;
 alter table campaigns           enable row level security;
 alter table campaign_recipients enable row level security;
+
+-- CRM-compatible fields: same CSV structure as the UnboxedThinking lead workspace.
+alter table contacts add column if not exists business_name text;
+alter table contacts add column if not exists niche text;
+alter table contacts add column if not exists founder text;
+alter table contacts add column if not exists email text;
+alter table contacts add column if not exists address text;
+alter table contacts add column if not exists website text;
+alter table contacts add column if not exists rating text;
+alter table contacts add column if not exists reviews text;
+alter table contacts add column if not exists website_status text;
+alter table contacts add column if not exists digital_score text;
+alter table contacts add column if not exists lead_priority text;

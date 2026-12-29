@@ -106,6 +106,14 @@ Ye aakhri step log bhool jaate hain — iske bina kuch nahi aayega.
 
 ---
 
+## CSV contact import
+
+The Contacts tab accepts the same CSV structure as the UnboxedThinking lead workspace:
+
+`Business Name, Niche, Founder, Phone, Email, Address, Website, Rating, Reviews, Website Status, Digital Score, Lead Priority`
+
+Use **Business Name** and **Phone** as the essential columns. Other fields are optional. The dashboard includes a downloadable CSV template. Existing Supabase installations must run the updated `supabase/schema.sql` in SQL Editor once to add the CRM contact columns before importing the expanded CSV.
+
 ## Rozana ka use
 
 **Naye customer ko message:** Send tab → Template chuno → number daalo → Send

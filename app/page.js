@@ -615,54 +615,88 @@ function Inbox() {
 
 /* ----------------------------- CONTACTS ---------------------------- */
 
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i], next = text[i + 1];
+    if (ch === '"' && quoted && next === '"') { cell += '"'; i++; }
+    else if (ch === '"') quoted = !quoted;
+    else if (ch === ',' && !quoted) { row.push(cell.trim()); cell = ''; }
+    else if ((ch === '\n' || ch === '\r') && !quoted) {
+      if (ch === '\r' && next === '\n') i++;
+      row.push(cell.trim()); cell = '';
+      if (row.some(Boolean)) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell.trim());
+  if (row.some(Boolean)) rows.push(row);
+  if (rows.length < 2) return [];
+  const headers = rows.shift().map((h) => h.replace(/^\\uFEFF/, '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+  const aliases = { business_name: ['business_name','business','company','name'], phone: ['phone','phone_number','mobile','number','wa_id'], niche: ['niche','category'], founder: ['founder','contact_person'], email: ['email'], address: ['address'], website: ['website','url'], rating: ['rating'], reviews: ['reviews','review_count'], website_status: ['website_status'], digital_score: ['digital_score'], lead_priority: ['lead_priority','priority'] };
+  const index = {};
+  for (const [key, names] of Object.entries(aliases)) index[key] = headers.findIndex((h) => names.includes(h));
+  return rows.map((cells) => {
+    const get = (key) => index[key] >= 0 ? (cells[index[key]] || '').trim() : '';
+    return { number: get('phone'), name: get('business_name'), business_name: get('business_name'), niche: get('niche'), founder: get('founder'), email: get('email'), address: get('address'), website: get('website'), rating: get('rating'), reviews: get('reviews'), website_status: get('website_status'), digital_score: get('digital_score'), lead_priority: get('lead_priority') };
+  }).filter((r) => r.number);
+}
+
+function downloadContactsTemplate() {
+  const headers = ['Business Name','Niche','Founder','Phone','Email','Address','Website','Rating','Reviews','Website Status','Digital Score','Lead Priority'];
+  const csv = headers.join(',') + '\\n';
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'whatsapp-contacts-template.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
 function Contacts() {
   const [list, setList] = useState([]);
-  const [raw, setRaw] = useState('');
   const [msg, setMsg] = useState(null);
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
       const d = await api('/api/contacts');
       setList(d.contacts || []);
       if (d.error) setErr(d.error);
-    } catch (e) {
-      setErr(e.message);
-    }
+    } catch (e) { setErr(e.message); }
   }, []);
 
   useEffect(() => { load(); }, [load]);
 
-  async function importRows() {
-    const rows = raw
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .map((l) => {
-        const [number, ...rest] = l.split(',').map((p) => p.trim());
-        return { number, name: rest.join(' ') || null };
-      });
+  async function importFile(file) {
+    if (!file) return;
+    setBusy(true); setMsg(null); setErr('');
     try {
+      const rows = parseCsv(await file.text());
+      if (!rows.length) throw new Error('CSV mein valid rows nahi mili. Phone column zaroor hona chahiye.');
       const d = await api('/api/contacts', { method: 'POST', body: JSON.stringify({ rows }) });
-      setMsg(`${d.added} contacts saved`);
-      setRaw('');
-      load();
-    } catch (e) {
-      setMsg(e.message);
-    }
+      setMsg(`${d.added} contacts imported · ${d.skipped || 0} skipped`);
+      await load();
+    } catch (e) { setMsg(e.message); }
+    finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   }
 
   return (
     <>
       {err && <div className="note bad" style={{ marginBottom: 14 }}>{err}</div>}
       <div className="card">
-        <h3>Import contacts</h3>
-        <div className="sub">One per line: number, name</div>
+        <h3>Import contacts from CSV</h3>
+        <div className="sub">First project wali same CSV format supported hai. Business Name aur Phone required hain; baaki columns optional hain.</div>
         <div className="field">
-          <textarea value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={'9876543210, Rahul Sharma\n9123456780, Priya'} />
+          <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => importFile(e.target.files?.[0])} />
+          <div className="hint">Supported columns: Business Name, Niche, Founder, Phone, Email, Address, Website, Rating, Reviews, Website Status, Digital Score, Lead Priority.</div>
         </div>
-        {msg && <div className="note good" style={{ marginBottom: 12 }}>{msg}</div>}
-        <button className="btn" onClick={importRows} disabled={!raw.trim()}>Import</button>
+        {msg && <div className={'note ' + (msg.includes('skipped') ? 'good' : 'bad')} style={{ marginBottom: 12 }}>{msg}</div>}
+        <div className="row" style={{ gap: 10 }}>
+          <button className="btn" onClick={() => fileRef.current?.click()} disabled={busy}>{busy ? 'Importing…' : 'Choose CSV file'}</button>
+          <button className="btn ghost" type="button" onClick={downloadContactsTemplate}>Download CSV template</button>
+        </div>
       </div>
 
       <div className="card">
@@ -670,23 +704,21 @@ function Contacts() {
         <div className="scroll">
           {list.length ? (
             <table>
-              <thead>
-                <tr><th>Number</th><th>Name</th><th>Last reply</th><th>Last sent</th></tr>
-              </thead>
+              <thead><tr><th>Business</th><th>Number</th><th>Category</th><th>Founder</th><th>Email</th><th>Website</th></tr></thead>
               <tbody>
                 {list.map((c) => (
                   <tr key={c.wa_id}>
+                    <td>{c.business_name || c.name || '—'}</td>
                     <td className="mono">{c.wa_id}</td>
-                    <td>{c.name || '—'}</td>
-                    <td style={{ color: 'var(--muted)' }}>{fmtTime(c.last_inbound) || '—'}</td>
-                    <td style={{ color: 'var(--muted)' }}>{fmtTime(c.last_outbound) || '—'}</td>
+                    <td>{c.niche || '—'}</td>
+                    <td>{c.founder || '—'}</td>
+                    <td>{c.email || '—'}</td>
+                    <td>{c.website || '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          ) : (
-            <div className="empty">No contacts yet.</div>
-          )}
+          ) : <div className="empty">No contacts yet.</div>}
         </div>
       </div>
     </>

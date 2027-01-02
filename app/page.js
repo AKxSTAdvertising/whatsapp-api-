@@ -90,7 +90,7 @@ function Login({ onDone }) {
         <button className="btn" disabled={busy} style={{ width: '100%' }}>
           {busy ? 'Checking…' : 'Login'}
         </button>
-      </form>
+</form>
     </div>
   );
 }
@@ -101,9 +101,6 @@ function Overview({ status, reload }) {
   if (!status) return <div className="card"><div className="empty">Loading…</div></div>;
 
   const u = status.usage || {};
-  const pct = Math.min(100, Math.round(((u.unique24h || 0) / (u.limit || 250)) * 100));
-  const barCls = pct >= 100 ? 'bar over' : pct >= 80 ? 'bar warn' : 'bar';
-
   return (
     <>
       {!status.configured?.whatsapp && (
@@ -119,15 +116,18 @@ function Overview({ status, reload }) {
       )}
       {status.error && <div className="note bad" style={{ marginBottom: 16 }}>Meta: {status.error}</div>}
 
+      <div className="card">
+        <h3>Business portfolio limit · {u.limit??'Unavailable'}</h3>
+        <div className="sub">Shared across all numbers in this portfolio over a rolling 24 hours. Check WhatsApp Manager for portfolio usage. The counters below only reflect this workspace.</div>
+      </div>
       <div className="grid g4">
         <div className="card stat">
-          <div className="label">Unique recipients in the last 24 hours</div>
+          <div className="label">Template recipients (24h)</div>
           <div className="big">
-            {u.unique24h || 0} <span style={{ fontSize: 15, color: 'var(--muted)', fontWeight: 500 }}>/ {u.limit || 250}</span>
+            {u.unique24h || 0}
           </div>
-          <div className={barCls}><i style={{ width: pct + '%' }} /></div>
           <div className="note" style={{ background: 'none', border: 'none', padding: '8px 0 0', color: 'var(--muted)', fontSize: 12 }}>
-            Unique people you have messaged
+            Local estimate · up to 5,000 recent events
           </div>
         </div>
         <div className="card stat">
@@ -141,7 +141,7 @@ function Overview({ status, reload }) {
           <div className="label">Replies received (24h)</div>
           <div className="big">{u.received24h || 0}</div>
           <div className="note" style={{ background: 'none', border: 'none', padding: '8px 0 0', color: 'var(--muted)', fontSize: 12 }}>
-            These do not count toward this limit
+            Incoming messages
           </div>
         </div>
         <div className="card stat">
@@ -316,6 +316,7 @@ function Campaign({ templates, onSent }) {
 
   const current = templates.find((t) => t.name === tpl);
 
+  const seen=new Set();
   const rows = raw
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -324,7 +325,7 @@ function Campaign({ templates, onSent }) {
       const parts = l.split(',').map((p) => p.trim());
       return { number: parts[0], vars: parts.slice(1) };
     })
-    .filter((r) => r.number);
+    .filter(r=>{const key=r.number.replace(/[^0-9]/g,'');if(!key||seen.has(key))return false;seen.add(key);return true});
 
   async function start() {
     if (!tpl || !rows.length) return;
@@ -346,7 +347,7 @@ function Campaign({ templates, onSent }) {
         }),
       });
       campaignId = c.id;
-    } catch {}
+    } catch (e) {setRunning(false);setResults([{number:'Campaign',ok:false,msg:e.message}]);return}
 
     let sent = 0;
     let failed = 0;
@@ -443,14 +444,8 @@ function Campaign({ templates, onSent }) {
         <div className="field" style={{ maxWidth: 240 }}>
           <label className="f">Delay between messages (ms)</label>
           <input type="number" value={gap} min={100} step={100} onChange={(e) => setGap(e.target.value)} />
-          <div className="hint">400 ms is fine. Sending too quickly may trigger Meta limits.</div>
+          <div className="hint">Delay controls pacing only. Send only to recipients with documented permission. Exclude anyone who opted out.</div>
         </div>
-
-        {rows.length > 250 && (
-          <div className="note" style={{ marginBottom: 14 }}>
-            {rows.length} numbers found, but the daily limit for an unverified account is 250. The rest may fail.
-          </div>
-        )}
 
         <div className="row" style={{ gap: 10 }}>
           <div style={{ flex: '0 0 auto' }}>
@@ -747,7 +742,7 @@ function Contacts() {
       {err && <div className="note bad" style={{ marginBottom: 14 }}>{err}</div>}
       <div className="card">
         <h3>Import contacts from CSV</h3>
-        <div className="sub">First project wali same CSV format supported hai. Business Name aur Phone required hain; baaki columns optional hain.</div>
+        <div className="sub">Importing contacts does not grant permission to send messages.</div>
         <div className="field">
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => importFile(e.target.files?.[0])} />
           <div className="hint">Supported columns: Business Name, Niche, Founder, Phone, Email, Address, Website, Rating, Reviews, Website Status, Digital Score, Lead Priority.</div>
@@ -854,7 +849,6 @@ function Settings({ status }) {
         <div className="sub">Incoming messages are received through this webhook. Enter it in Meta App &gt; WhatsApp &gt; Configuration.</div>
         <div className="note good">
           <div style={{ marginBottom: 8 }}><b>Callback URL</b><br /><code>{origin}/api/webhook</code></div>
-          <div><b>Verify token</b><br /><code>{status?.webhook?.verifyToken}</code></div>
         </div>
         <div className="note" style={{ marginTop: 10 }}>
           After verification, click <b>Manage</b> and subscribe to the <code>messages</code> field so replies appear here.
@@ -885,7 +879,7 @@ export default function Page() {
       setStatus(d);
       setAuthed(true);
     } catch (e) {
-      if (e.auth) setAuthed(false);
+      if (e.auth) setAuthed(false);else {setStatus({error:e.message});setAuthed(true)}
     }
   }, []);
 
@@ -929,7 +923,7 @@ export default function Page() {
           <div>
             <h1 style={{ fontSize: 21 }}>{active?.label}</h1>
             <p>
-              {tab === 'overview' && 'Messages sent today and remaining limit.'}
+              {tab === 'overview' && 'Workspace activity and shared portfolio limit.'}
               {tab === 'send' && 'Send a message to one number.'}
               {tab === 'campaign' && 'Send a template to multiple recipients.'}
               {tab === 'inbox' && 'Customer replies appear here.'}

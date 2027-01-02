@@ -20,7 +20,7 @@ export async function GET() {
     return Response.json({ templates: [], error: r.data?.error?.message || 'Templates nahi mile' });
   }
 
-  const templates = (r.data.data || []).map((t) => {
+  const templates = (r.data.data || []).filter(t=>t.status==='APPROVED').map((t) => {
     const body = (t.components || []).find((c) => c.type === 'BODY');
     const text = body?.text || '';
     const vars = (text.match(/\{\{\s*\d+\s*\}\}/g) || []).length;
@@ -36,3 +36,4 @@ export async function GET() {
 
   return Response.json({ templates });
 }
+

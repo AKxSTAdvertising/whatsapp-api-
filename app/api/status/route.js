@@ -1,3 +1,4 @@
+import {limitLabel} from '@/lib/policy.mjs';
 import { wa, waConfigured } from '@/lib/wa';
 import { db, dbConfigured } from '@/lib/supabase';
 import { guard } from '@/lib/auth';
@@ -11,8 +12,7 @@ export async function GET() {
   const out = {
     configured: { whatsapp: waConfigured(), database: dbConfigured() },
     phone: null,
-    usage: { unique24h: 0, limit: 250, sent24h: 0, received24h: 0, failed24h: 0 },
-    webhook: { verifyToken: process.env.WA_VERIFY_TOKEN || '(set nahi hai)' },
+    usage: { unique24h: 0, limit: null, sent24h: 0, received24h: 0, failed24h: 0 },
     error: null,
   };
 
@@ -20,7 +20,11 @@ export async function GET() {
     const r = await wa(
       `${process.env.WA_PHONE_NUMBER_ID}?fields=display_phone_number,verified_name,quality_rating,code_verification_status,platform_type`
     );
-    if (r.ok) out.phone = r.data;
+    if (r.ok) {
+      out.phone=r.data;
+      const tier=await wa(process.env.WA_PHONE_NUMBER_ID+'?fields=whatsapp_business_manager_messaging_limit');
+      if(tier.ok) out.usage.limit=limitLabel(tier.data.whatsapp_business_manager_messaging_limit);
+    }
     else out.error = r.data?.error?.message || 'Meta se jawab nahi mila';
   }
 

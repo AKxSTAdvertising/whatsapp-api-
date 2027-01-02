@@ -12,6 +12,7 @@ export async function POST(req) {
   if (!c) return Response.json({ ok: true, id: null, note: 'Supabase set nahi hai, campaign save nahi hogi' });
 
   if (body.action === 'start') {
+    if(!process.env.WA_APP_SECRET&&!process.env.META_APP_SECRET)return Response.json({error:'Webhook signing not configured'},{status:503});
     const { data, error } = await c
       .from('wa_campaigns')
       .insert({

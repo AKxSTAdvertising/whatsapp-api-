@@ -7,6 +7,7 @@ export async function POST(req){
  const p=String(b.admin_password??b.password??'');
  let key=process.env.DASHBOARD_PASSWORD,id=owner,valid=false;
  if(b.email){
+  if(!db())return Response.json({error:'Database unavailable'},{status:503});
   const {data:a}=await db().from('wa_clients').select('id,password_hash').eq('email',String(b.email).trim().toLowerCase()).eq('status','active').maybeSingle();
   key=a?.password_hash;id=a?.id;
   valid=same(await hash(p,key?.split(':')[0]),key);

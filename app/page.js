@@ -117,7 +117,7 @@ function Overview({ status, reload }) {
       )}
       {status.error && <div className="note bad" style={{ marginBottom: 16 }}>Meta: {status.error}</div>}
 
-      {!status.webhook?.ready&&<div className="note bad">Webhook signing secret missing. Sending is paused until the owner configures the Meta App Secret.</div>}
+      {!status.webhook?.ready&&<div className="note bad">Webhook signing secret missing. Sending and incoming webhook processing are paused. Set WA_APP_SECRET in Vercel Production and redeploy.</div>}
       <div className="card">
         <h3>Business portfolio limit · {u.limit??'Unavailable'}</h3>
         <div className="sub">Shared across all numbers in this portfolio over a rolling 24 hours. Check WhatsApp Manager for portfolio usage. The counters below only reflect this workspace.</div>
@@ -179,7 +179,7 @@ function Overview({ status, reload }) {
                 </td>
               </tr>
               <tr>
-                <td style={{ color: 'var(--muted)' }}>Verification</td>
+                <td style={{ color: 'var(--muted)' }}>Number code verification</td>
                 <td>{status.phone.code_verification_status || '—'}</td>
               </tr>
             </tbody>
@@ -197,7 +197,7 @@ function Overview({ status, reload }) {
 
 /* ------------------------------- SEND ------------------------------ */
 
-function Send({ templates, onSent }) {
+function Send({ templates, onSent, ready }) {
   const [mode, setMode] = useState('template');
   const [to, setTo] = useState('');
   const [tpl, setTpl] = useState('');
@@ -239,7 +239,7 @@ function Send({ templates, onSent }) {
   return (
     <form className="card" onSubmit={submit}>
       <h3>Send a message</h3>
-      <div className="sub">New customers must receive a template message. Normal text can only be sent if they replied within the last 24 hours.</div>
+      <div className="sub">{ready?'Templates require recorded permission. Text replies require a verified inbound message in the last 24 hours.':'Sending paused until webhook signing is configured.'}</div>
 
       <div className="field">
         <div className="seg">
@@ -300,14 +300,14 @@ function Send({ templates, onSent }) {
       )}
 
       {msg && <div className={'note ' + (msg.ok ? 'good' : 'bad')} style={{ marginBottom: 14 }}>{msg.text}</div>}
-      <button className="btn" disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
+      <button className="btn" disabled={!ready || busy}>{busy ? 'Sending…' : 'Send'}</button>
     </form>
   );
 }
 
 /* ----------------------------- CAMPAIGN ---------------------------- */
 
-function Campaign({ templates, onSent }) {
+function Campaign({ templates, onSent, ready }) {
   const [tpl, setTpl] = useState('');
   const [raw, setRaw] = useState('');
   const [name, setName] = useState('');
@@ -404,7 +404,7 @@ function Campaign({ templates, onSent }) {
     <>
       <div className="card">
         <h3>Bulk campaign</h3>
-        <div className="sub">Send an approved template to multiple recipients. Enter one number per line.</div>
+        <div className="sub">{ready?'Enter one number per line. Only contacts with recorded permission can receive a template.':'Campaigns paused. Configure the webhook signing secret in Vercel first.'}</div>
 
         <div className="row">
           <div className="field">
@@ -452,7 +452,7 @@ function Campaign({ templates, onSent }) {
 
         <div className="row" style={{ gap: 10 }}>
           <div style={{ flex: '0 0 auto' }}>
-            <button className="btn" onClick={start} disabled={running || !tpl || !rows.length}>
+            <button className="btn" onClick={start} disabled={!ready || running || !tpl || !rows.length}>
               {running ? `Sending… ${done}/${rows.length}` : `Send to ${rows.length}`}
             </button>
           </div>
@@ -961,8 +961,8 @@ export default function Page() {
         </div>
 
         {tab === 'overview' && <Overview status={status} reload={loadStatus} />}
-        {tab === 'send' && <Send templates={templates} onSent={loadStatus} />}
-        {tab === 'campaign' && <Campaign templates={templates} onSent={loadStatus} />}
+        {tab === 'send' && <Send ready={status?.webhook?.ready} templates={templates} onSent={loadStatus} />}
+        {tab === 'campaign' && <Campaign ready={status?.webhook?.ready} templates={templates} onSent={loadStatus} />}
         {tab === 'inbox' && <Inbox />}
         {tab === 'contacts' && <Contacts />}
         {tab === 'templates' && <Templates templates={templates} error={tplError} reload={loadTemplates} />}

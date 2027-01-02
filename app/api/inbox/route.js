@@ -1,13 +1,13 @@
 import { db } from '@/lib/supabase';
-import { guard } from '@/lib/auth';
+import { getAuthContext } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 export async function GET(req) {
-  const stop = guard();
-  if (stop) return stop;
+  const ctx = await getAuthContext();
+  if (!ctx) return Response.json({ error: 'Login zaroori hai' }, { status: 401 });
 
   const c = db();
   if (!c) return Response.json({ conversations: [], error: 'Supabase set nahi hai' });
@@ -18,14 +18,17 @@ export async function GET(req) {
   // Ek chat khol rahe hain
   if (waId) {
     const { data, error } = await c
-      .from('messages')
+      .from('wa_messages')
       .select('*')
+      .eq('workspace_id', ctx.workspaceId)
       .eq('wa_id', waId)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
       .limit(300);
     if (error) return Response.json({ messages: [], error: error.message });
 
-    const lastIn = [...(data || [])].reverse().find((m) => m.direction === 'in');
+    data.reverse();
+    const {data:recipient}=await c.from('wa_contacts').select('verified_inbound,blocked_at').eq('workspace_id',ctx.workspaceId).eq('wa_id',waId).maybeSingle();
+    const lastIn=recipient?.verified_inbound&&!recipient.blocked_at?{created_at:recipient.verified_inbound}:null;
     const windowEnds = lastIn ? new Date(new Date(lastIn.created_at).getTime() + DAY).toISOString() : null;
     return Response.json({
       messages: data || [],
@@ -36,8 +39,9 @@ export async function GET(req) {
 
   // Saari chats ki list
   const { data, error } = await c
-    .from('messages')
+    .from('wa_messages')
     .select('wa_id,direction,body,created_at,kind')
+    .eq('workspace_id', ctx.workspaceId)
     .order('created_at', { ascending: false })
     .limit(1000);
   if (error) return Response.json({ conversations: [], error: error.message });
@@ -58,3 +62,4 @@ export async function GET(req) {
 
   return Response.json({ conversations });
 }
+

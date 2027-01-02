@@ -90,7 +90,8 @@ function Login({ onDone }) {
         <button className="btn" disabled={busy} style={{ width: '100%' }}>
           {busy ? 'Checking…' : 'Login'}
         </button>
-      </form>
+              <div style={{ textAlign: 'center', marginTop: 14, fontSize: 13 }}><a href="/client/login" style={{ color: 'var(--muted)' }}>Client login</a> · <a href="/admin" style={{ color: 'var(--muted)' }}>Super Admin</a></div>
+</form>
     </div>
   );
 }
@@ -101,9 +102,6 @@ function Overview({ status, reload }) {
   if (!status) return <div className="card"><div className="empty">Loading…</div></div>;
 
   const u = status.usage || {};
-  const pct = Math.min(100, Math.round(((u.unique24h || 0) / (u.limit || 250)) * 100));
-  const barCls = pct >= 100 ? 'bar over' : pct >= 80 ? 'bar warn' : 'bar';
-
   return (
     <>
       {!status.configured?.whatsapp && (
@@ -119,15 +117,20 @@ function Overview({ status, reload }) {
       )}
       {status.error && <div className="note bad" style={{ marginBottom: 16 }}>Meta: {status.error}</div>}
 
+      {!status.webhook?.ready&&<div className="note bad">Webhook signing secret missing. Sending is paused until the owner configures the Meta App Secret.</div>}
+      <div className="card">
+        <h3>Business portfolio limit · {u.limit??'Unavailable'}</h3>
+        <div className="sub">Shared across all numbers in this portfolio over a rolling 24 hours. Check WhatsApp Manager for portfolio usage. The counters below only reflect this workspace.</div>
+        {status.admin&&<a href="/admin">Manage clients</a>}
+      </div>
       <div className="grid g4">
         <div className="card stat">
-          <div className="label">Unique recipients in the last 24 hours</div>
+          <div className="label">Template recipients (24h)</div>
           <div className="big">
-            {u.unique24h || 0} <span style={{ fontSize: 15, color: 'var(--muted)', fontWeight: 500 }}>/ {u.limit || 250}</span>
+            {u.unique24h || 0}
           </div>
-          <div className={barCls}><i style={{ width: pct + '%' }} /></div>
           <div className="note" style={{ background: 'none', border: 'none', padding: '8px 0 0', color: 'var(--muted)', fontSize: 12 }}>
-            Unique people you have messaged
+            Local estimate · up to 5,000 recent events
           </div>
         </div>
         <div className="card stat">
@@ -141,7 +144,7 @@ function Overview({ status, reload }) {
           <div className="label">Replies received (24h)</div>
           <div className="big">{u.received24h || 0}</div>
           <div className="note" style={{ background: 'none', border: 'none', padding: '8px 0 0', color: 'var(--muted)', fontSize: 12 }}>
-            These do not count toward this limit
+            Incoming messages
           </div>
         </div>
         <div className="card stat">
@@ -316,6 +319,7 @@ function Campaign({ templates, onSent }) {
 
   const current = templates.find((t) => t.name === tpl);
 
+  const seen=new Set();
   const rows = raw
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -324,7 +328,7 @@ function Campaign({ templates, onSent }) {
       const parts = l.split(',').map((p) => p.trim());
       return { number: parts[0], vars: parts.slice(1) };
     })
-    .filter((r) => r.number);
+    .filter(r=>{const key=r.number.replace(/[^0-9]/g,'');if(!key||seen.has(key))return false;seen.add(key);return true});
 
   async function start() {
     if (!tpl || !rows.length) return;
@@ -346,7 +350,7 @@ function Campaign({ templates, onSent }) {
         }),
       });
       campaignId = c.id;
-    } catch {}
+    } catch (e) {setRunning(false);setResults([{number:'Campaign',ok:false,msg:e.message}]);return}
 
     let sent = 0;
     let failed = 0;
@@ -443,14 +447,8 @@ function Campaign({ templates, onSent }) {
         <div className="field" style={{ maxWidth: 240 }}>
           <label className="f">Delay between messages (ms)</label>
           <input type="number" value={gap} min={100} step={100} onChange={(e) => setGap(e.target.value)} />
-          <div className="hint">400 ms is fine. Sending too quickly may trigger Meta limits.</div>
+          <div className="hint">Delay controls pacing only. Record permission in Contacts before sending.</div>
         </div>
-
-        {rows.length > 250 && (
-          <div className="note" style={{ marginBottom: 14 }}>
-            {rows.length} numbers found, but the daily limit for an unverified account is 250. The rest may fail.
-          </div>
-        )}
 
         <div className="row" style={{ gap: 10 }}>
           <div style={{ flex: '0 0 auto' }}>
@@ -712,6 +710,28 @@ function downloadContactsTemplate() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function Consent({c,reload}){
+ const [msg,setMsg]=useState('');
+ async function save(data){
+  try{
+   await api('/api/contacts',{method:'PATCH',body:JSON.stringify({number:c.wa_id,...data})});
+   setMsg('Saved');await reload()
+  }catch(e){setMsg(e.message)}
+ }
+ return <div style={{minWidth:190}}>
+ <b>{c.blocked_at?'Opted out':c.opted_in&&c.consent_at?c.consent_scope:'No permission'}</b>
+ <details><summary>Review / update</summary>
+ {c.consent_at&&<p>{fmtTime(c.consent_at)} · {c.consent_source} · {c.consent_proof}</p>}
+ <form style={{display:'grid',gap:8}} onSubmit={e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));save({...d,at:new Date(d.at).toISOString()})}}>
+ <select name="scope"><option>MARKETING</option><option>UTILITY</option><option>AUTHENTICATION</option><option value="ALL">All three categories</option></select>
+ <label>Permission date and time<input required type="datetime-local" name="at"/></label>
+ <input name="source" required placeholder="Source, e.g. signup form"/>
+ <input name="proof" required placeholder="Evidence reference"/>
+ <label><input type="checkbox" required style={{width:'auto'}}/> Customer agreed to this scope</label>
+ <button className="btn">Save consent</button></form></details>
+ {!c.blocked_at&&<button className="btn ghost" onClick={()=>save({scope:'BLOCK'})}>Opt out</button>}
+ <div role="status">{msg}</div></div>
+}
 function Contacts() {
   const [list, setList] = useState([]);
   const [msg, setMsg] = useState(null);
@@ -747,7 +767,7 @@ function Contacts() {
       {err && <div className="note bad" style={{ marginBottom: 14 }}>{err}</div>}
       <div className="card">
         <h3>Import contacts from CSV</h3>
-        <div className="sub">First project wali same CSV format supported hai. Business Name aur Phone required hain; baaki columns optional hain.</div>
+        <div className="sub">Importing a number does not grant permission. Save consent evidence separately.</div>
         <div className="field">
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => importFile(e.target.files?.[0])} />
           <div className="hint">Supported columns: Business Name, Niche, Founder, Phone, Email, Address, Website, Rating, Reviews, Website Status, Digital Score, Lead Priority.</div>
@@ -764,12 +784,12 @@ function Contacts() {
         <div className="scroll">
           {list.length ? (
             <table>
-              <thead><tr><th>Business</th><th>Number</th><th>Category</th><th>Founder</th><th>Email</th><th>Website</th></tr></thead>
+              <thead><tr><th>Business</th><th>Number</th><th>Permission</th><th>Category</th><th>Founder</th><th>Email</th><th>Website</th></tr></thead>
               <tbody>
                 {list.map((c) => (
                   <tr key={c.wa_id}>
                     <td>{c.business_name || c.name || '—'}</td>
-                    <td className="mono">{c.wa_id}</td>
+                    <td className="mono">{c.wa_id}</td><td><Consent c={c} reload={load} /></td>
                     <td>{c.niche || '—'}</td>
                     <td>{c.founder || '—'}</td>
                     <td>{c.email || '—'}</td>
@@ -854,7 +874,7 @@ function Settings({ status }) {
         <div className="sub">Incoming messages are received through this webhook. Enter it in Meta App &gt; WhatsApp &gt; Configuration.</div>
         <div className="note good">
           <div style={{ marginBottom: 8 }}><b>Callback URL</b><br /><code>{origin}/api/webhook</code></div>
-          <div><b>Verify token</b><br /><code>{status?.webhook?.verifyToken}</code></div>
+          <div>Signature verification · {status?.webhook?.ready?'Configured':'Missing app secret'}</div>
         </div>
         <div className="note" style={{ marginTop: 10 }}>
           After verification, click <b>Manage</b> and subscribe to the <code>messages</code> field so replies appear here.
@@ -885,7 +905,7 @@ export default function Page() {
       setStatus(d);
       setAuthed(true);
     } catch (e) {
-      if (e.auth) setAuthed(false);
+      if (e.auth) setAuthed(false);else {setStatus({error:e.message});setAuthed(true)}
     }
   }, []);
 
@@ -929,7 +949,7 @@ export default function Page() {
           <div>
             <h1 style={{ fontSize: 21 }}>{active?.label}</h1>
             <p>
-              {tab === 'overview' && 'Messages sent today and remaining limit.'}
+              {tab === 'overview' && 'Workspace activity and shared portfolio limit.'}
               {tab === 'send' && 'Send a message to one number.'}
               {tab === 'campaign' && 'Send a template to multiple recipients.'}
               {tab === 'inbox' && 'Customer replies appear here.'}
